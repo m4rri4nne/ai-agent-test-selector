@@ -1,10 +1,6 @@
 # 🧪 AI Agent Test Selector
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Powered by Claude](https://img.shields.io/badge/powered%20by-Claude-D97757?logo=anthropic&logoColor=white)](https://www.anthropic.com/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-a1c181)](#-license)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff69b4)](#-development)
-[![Made with ✨ vibes](https://img.shields.io/badge/made%20with-%E2%9C%A8%20vibes-blueviolet)](#)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/) [![Powered by Claude](https://img.shields.io/badge/powered%20by-Claude-D97757?logo=anthropic&logoColor=white)](https://www.anthropic.com/) [![License: MIT](https://img.shields.io/badge/license-MIT-a1c181)](#-license) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-ff69b4)](#-development) [![Made with ✨ vibes](https://img.shields.io/badge/made%20with-%E2%9C%A8%20vibes-blueviolet)](#)
 
 Stop running your entire test suite for a one-line fix. This CLI looks at a GitHub pull request, figures out exactly which functions/classes changed, and asks **Claude** to pick the pytest tests that actually matter — so you get a fast, targeted `pytest` command instead of a coffee-break-length CI run.
 
