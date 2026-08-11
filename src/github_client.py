@@ -63,14 +63,21 @@ class GitHubClient:
         return files
 
     def get_pr_metadata(self, pr_number: int) -> dict:
-        """Returns title, author, base branch and head branch for the PR."""
+        """Returns title, author, base/head branch, and head repo (owner/name) for the PR."""
         url = f"{GITHUB_API_BASE}/repos/{self._owner}/{self._name}/pulls/{pr_number}"
         data = self._request("GET", url)
+        head_repo = data["head"]["repo"]
+        if head_repo is None:
+            raise GitHubClientError(
+                f"PR #{pr_number}'s source repository no longer exists (fork was deleted); "
+                "cannot scan its tests."
+            )
         return {
             "title": data["title"],
             "author": data["user"]["login"],
             "base_branch": data["base"]["ref"],
             "head_branch": data["head"]["ref"],
+            "head_repo": head_repo["full_name"],
         }
 
     def _request(self, method: str, url: str, **kwargs: Any) -> Any:

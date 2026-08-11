@@ -1,15 +1,15 @@
-"""CLI entrypoint: selects relevant pytest tests for a GitHub pull request using Claude."""
+"""CLI entrypoint: selects relevant pytest tests for a GitHub pull request using an LLM."""
 
 import argparse
 import logging
-import os
 import sys
 
-from config import ConfigError, load_config
+from config import PROVIDERS, ConfigError, load_config
 from src.ai_agent import AIAgent, AIAgentError
 from src.diff_parser import DiffParser
 from src.github_client import GitHubClient, GitHubClientError
 from src.reporter import Reporter
+from src.repo_fetcher import RepoFetcher, RepoFetchError
 from src.test_discovery import TestDiscovery
 
 logger = logging.getLogger(__name__)
@@ -18,10 +18,17 @@ logger = logging.getLogger(__name__)
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="ai-test-selector",
-        description="Selects the pytest tests relevant to a GitHub pull request using Claude.",
+        description="Selects the pytest tests relevant to a GitHub pull request using an LLM.",
     )
     parser.add_argument("--pr", type=int, required=True, help="Pull request number.")
     parser.add_argument("--repo", type=str, required=True, help="Repository in 'owner/repo' format.")
+    parser.add_argument(
+        "--provider",
+        type=str,
+        choices=PROVIDERS,
+        default=None,
+        help="AI provider to use for test selection (default: $AI_PROVIDER or 'claude').",
+    )
     parser.add_argument(
         "--min-relevance",
         type=str,
@@ -49,7 +56,7 @@ def configure_logging(verbose: bool) -> None:
 
 def run(args: argparse.Namespace) -> dict:
     """Runs the full PR -> diff -> tests -> AI selection pipeline and returns the result dict."""
-    config = load_config()
+    config = load_config(provider=args.provider)
 
     github_client = GitHubClient(token=config.github_token, repo=args.repo)
     logger.info("Fetching PR #%d from %s", args.pr, args.repo)
@@ -67,12 +74,20 @@ def run(args: argparse.Namespace) -> dict:
     logger.info("Parsing diff for %d changed file(s)", len(pr_files))
     changed_symbols = DiffParser().parse(pr_files)
 
-    repo_path = os.getcwd()
-    logger.info("Scanning tests under %s", repo_path)
-    available_tests = TestDiscovery().scan(repo_path)
+    repo_fetcher = RepoFetcher(token=config.github_token)
+    try:
+        logger.info(
+            "Cloning %s@%s to scan its tests", pr_metadata["head_repo"], pr_metadata["head_branch"]
+        )
+        repo_path = repo_fetcher.fetch(pr_metadata["head_repo"], pr_metadata["head_branch"])
+        available_tests = TestDiscovery().scan(repo_path)
+    finally:
+        repo_fetcher.cleanup()
     logger.info("Discovered %d test function(s)", len(available_tests))
 
-    logger.info("Selecting relevant tests with Claude (min_relevance=%s)", args.min_relevance)
+    logger.info(
+        "Selecting relevant tests with %s (min_relevance=%s)", config.provider, args.min_relevance
+    )
     ai_agent = AIAgent(config)
     selected = ai_agent.select_tests(changed_symbols, available_tests, min_relevance=args.min_relevance)
 
@@ -111,6 +126,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except GitHubClientError as exc:
         logger.error("GitHub API error: %s", exc)
+        return 1
+    except RepoFetchError as exc:
+        logger.error("Repository fetch error: %s", exc)
         return 1
     except AIAgentError as exc:
         logger.error("AI agent error: %s", exc)
