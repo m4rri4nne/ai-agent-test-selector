@@ -1,14 +1,13 @@
-"""Calls Claude to select which tests are relevant to a set of changed symbols."""
+"""Calls an LLM to select which tests are relevant to a set of changed symbols."""
 
 import json
 import logging
 from dataclasses import asdict, dataclass
 from typing import Literal
 
-from anthropic import Anthropic
-
 from config import Config
 from src.diff_parser import ChangedSymbol
+from src.llm_providers import LLMProvider, create_provider
 from src.test_discovery import TestItem
 
 logger = logging.getLogger(__name__)
@@ -70,9 +69,9 @@ class AIAgent:
 
     MAX_RETRIES = 2
 
-    def __init__(self, config: Config, client: Anthropic | None = None) -> None:
+    def __init__(self, config: Config, provider: LLMProvider | None = None) -> None:
         self._config = config
-        self._client = client or Anthropic(api_key=config.anthropic_api_key)
+        self._provider = provider or create_provider(config)
 
     def select_tests(
         self,
@@ -109,13 +108,7 @@ class AIAgent:
         )
 
     def _call_model(self, prompt: str) -> str:
-        response = self._client.messages.create(
-            model=self._config.claude_model,
-            max_tokens=4096,
-            system=_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": prompt}],
-        )
-        return "".join(block.text for block in response.content if getattr(block, "type", None) == "text")
+        return self._provider.complete(_SYSTEM_PROMPT, prompt)
 
     @staticmethod
     def _build_user_prompt(

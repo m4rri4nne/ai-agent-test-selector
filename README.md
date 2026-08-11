@@ -40,28 +40,58 @@ Stop running your entire test suite for a one-line fix. This CLI looks at a GitH
 - An [Anthropic API key](https://console.anthropic.com/)
 - A [GitHub personal access token](https://github.com/settings/tokens) with read access to the target repo
 
-### Install
+### Setting up a new local environment
 
-```bash
-git clone <your-repo-url>
-cd ai-agent-test-selector
-pip install -r requirements.txt
-```
+1. **Clone the repo**
 
-### Configure
+   ```bash
+   git clone <your-repo-url>
+   cd ai-agent-test-selector
+   ```
 
-Copy the example env file and fill in your credentials:
+2. **Create a virtual environment**
 
-```bash
-cp .env.example .env
-```
+   ```bash
+   python3 -m venv venv
+   ```
 
-```dotenv
-ANTHROPIC_API_KEY=sk-ant-...
-GITHUB_TOKEN=ghp_...
-# Optional — defaults to claude-sonnet-4-6
-# ANTHROPIC_MODEL=claude-sonnet-4-6
-```
+3. **Activate it**
+
+   ```bash
+   source venv/bin/activate      # macOS/Linux
+   venv\Scripts\activate         # Windows
+   ```
+
+4. **Install dependencies**
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+5. **Configure your credentials**
+
+   Copy the example env file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Then fill in `.env` with your keys:
+
+   ```dotenv
+   ANTHROPIC_API_KEY=sk-ant-...
+   GITHUB_TOKEN=ghp_...
+   # Optional — defaults to claude-sonnet-4-6
+   # ANTHROPIC_MODEL=claude-sonnet-4-6
+   ```
+
+6. **Verify the setup**
+
+   ```bash
+   pytest
+   ```
+
+   If the test suite runs, your environment is ready. When you're done working, deactivate the virtual environment with `deactivate`.
 
 ## 🎯 Usage
 
