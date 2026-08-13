@@ -15,7 +15,7 @@ class Reporter:
         self._console = console or Console()
 
     def print_table(self, result: dict) -> None:
-        """Prints the result as a colored table, followed by the pytest command to run."""
+        """Prints the result as a colored table, followed by the command(s) to run the selected tests."""
         table = Table(title=f"AI Test Selector — PR #{result['pr']} ({result['repo']})")
         table.add_column("Test")
         table.add_column("Relevance")
@@ -37,7 +37,8 @@ class Reporter:
             f"\n[bold]Selected {result['total_selected']}/{result['total_available']} tests "
             f"(avg confidence: {result['avg_confidence']:.2f})[/bold]"
         )
-        self._console.print(f"\n[bold cyan]{result['pytest_command']}[/bold cyan]")
+        if result["run_command"]:
+            self._console.print(f"\n[bold cyan]{result['run_command']}[/bold cyan]")
 
     def print_json(self, result: dict) -> None:
         """Prints the result as formatted JSON."""

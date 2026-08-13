@@ -1,4 +1,4 @@
-"""CLI entrypoint: selects relevant pytest tests for a GitHub pull request using an LLM."""
+"""CLI entrypoint: selects relevant tests for a GitHub pull request using an LLM."""
 
 import argparse
 import logging
@@ -8,6 +8,7 @@ from config import PROVIDERS, ConfigError, load_config
 from src.ai_agent import AIAgent, AIAgentError
 from src.diff_parser import DiffParser
 from src.github_client import GitHubClient, GitHubClientError
+from src.language_adapters import ADAPTERS
 from src.reporter import Reporter
 from src.repo_fetcher import RepoFetcher, RepoFetchError
 from src.test_discovery import TestDiscovery
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="ai-test-selector",
-        description="Selects the pytest tests relevant to a GitHub pull request using an LLM.",
+        description="Selects the tests relevant to a GitHub pull request using an LLM.",
     )
     parser.add_argument("--pr", type=int, required=True, help="Pull request number.")
     parser.add_argument("--repo", type=str, required=True, help="Repository in 'owner/repo' format.")
@@ -83,7 +84,7 @@ def run(args: argparse.Namespace) -> dict:
         available_tests = TestDiscovery().scan(repo_path)
     finally:
         repo_fetcher.cleanup()
-    logger.info("Discovered %d test function(s)", len(available_tests))
+    logger.info("Discovered %d test(s)", len(available_tests))
 
     logger.info(
         "Selecting relevant tests with %s (min_relevance=%s)", config.provider, args.min_relevance
@@ -92,8 +93,13 @@ def run(args: argparse.Namespace) -> dict:
     selected = ai_agent.select_tests(changed_symbols, available_tests, min_relevance=args.min_relevance)
 
     avg_confidence = round(sum(t.confidence_score for t in selected) / len(selected), 2) if selected else 0.0
-    pytest_paths = sorted({t.test_path for t in selected})
-    pytest_command = f"pytest {' '.join(pytest_paths)} -v" if pytest_paths else "pytest"
+    selected_paths = sorted({t.test_path for t in selected})
+    run_commands = [
+        adapter.format_run_command([path for path in selected_paths if adapter.owns_file(path)])
+        for adapter in ADAPTERS
+        if any(adapter.owns_file(path) for path in selected_paths)
+    ]
+    run_command = "\n".join(run_commands)
 
     return {
         "pr": args.pr,
@@ -101,7 +107,7 @@ def run(args: argparse.Namespace) -> dict:
         "total_available": len(available_tests),
         "total_selected": len(selected),
         "avg_confidence": avg_confidence,
-        "pytest_command": pytest_command,
+        "run_command": run_command,
         "tests": [
             {
                 "test_path": t.test_path,

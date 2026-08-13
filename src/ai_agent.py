@@ -6,9 +6,8 @@ from dataclasses import asdict, dataclass
 from typing import Literal
 
 from config import Config
-from src.diff_parser import ChangedSymbol
 from src.llm_providers import LLMProvider, create_provider
-from src.test_discovery import TestItem
+from src.models import ChangedSymbol, TestItem
 
 logger = logging.getLogger(__name__)
 
@@ -17,14 +16,16 @@ Relevance = Literal["low", "medium", "high"]
 _RELEVANCE_ORDER: dict[str, int] = {"low": 0, "medium": 1, "high": 2}
 
 _SYSTEM_PROMPT = """\
-You are a senior software engineer who selects which pytest tests are relevant \
-to review for a given pull request.
+You are a senior software engineer who selects which automated tests are relevant \
+to review for a given pull request. The pull request may be in any language (for example \
+Python tests run with pytest, or PHP tests run with PHPUnit) - judge relevance the same way \
+regardless of language.
 
 You will receive a JSON object with:
 - "min_relevance": the minimum relevance level to include ("low", "medium", or "high")
 - "changed_symbols": a list of functions/classes/methods (or whole files) modified in the PR,
   each with file_path, symbol_name, symbol_type, and lines_changed
-- "available_tests": a list of test functions discovered in the repository, each with
+- "available_tests": a list of test functions/methods discovered in the repository, each with
   test_path, test_name, imports, and source_references
 
 Decide which of the available tests are relevant to the changed symbols by considering:
